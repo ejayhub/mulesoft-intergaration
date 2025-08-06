@@ -1,0 +1,33 @@
+<flow name="uploadFileFlow">
+  <http:listener config-ref="HTTP_Listener_config" path="/upload-file" doc:name="Receive File"/>
+  <logger level="INFO" message="Received File: #[payload]"/>
+  
+  <!-- Optional Transform -->
+  <set-variable variableName="fileName" value="uploaded_from_salesforce.txt"/>
+
+  <aws-s3:put-object bucketName="my-salesforce-bucket"
+                     key="#[vars.fileName]"
+                     content="#[payload]" 
+                     contentType="text/plain" 
+                     doc:name="Upload to S3"/>
+  
+  <logger message="File uploaded to S3" level="INFO"/>
+</flow>
+
+
+
+<flow name="s3ToSalesforceFlow">
+  <http:listener config-ref="HTTP_Listener_config" path="/s3-to-salesforce"/>
+  
+  <aws-s3:get-object bucketName="my-salesforce-bucket" key="uploaded_from_salesforce.txt" doc:name="Get from S3"/>
+  
+  <salesforce:create type="ContentVersion" doc:name="Upload to Salesforce">
+     <salesforce:objects>
+       #[{
+         Title: "S3 File",
+         PathOnClient: "fromS3.txt",
+         VersionData: payload
+       }]
+     </salesforce:objects>
+  </salesforce:create>
+</flow>
